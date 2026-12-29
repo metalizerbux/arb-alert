@@ -62,7 +62,8 @@ def scan(sym):
                 diff = (price / ref - 1) * 100
                 if abs(diff) >= 10:
                     out.append((abs(diff), sym, diff, liq, price, ref, main_liq, pair, addr))
-    return out, 0found, errors = [], 0
+    return out, 0
+    found, errors = [], 0
 with ThreadPoolExecutor(max_workers=4) as ex:
     for out, err in ex.map(scan, symbols):
         found.extend(out)
