@@ -1,9 +1,19 @@
 name: DEX Screen
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "4,19,34,49 * * * *"
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: dex_state.json
+          key: dex-state-${{ github.run_id }}
+          restore-keys: dex-state-
       - run: python dex.py
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
