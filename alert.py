@@ -15,7 +15,6 @@ def f(v):
     except Exception:
         return 0.0
 
-# NestEx dulu
 raw = get("https://api.nestex.one/cg/tickers")
 rows = raw.values() if isinstance(raw, dict) else raw
 nestex = {}
@@ -32,7 +31,6 @@ for row in rows:
             nestex[pair] = (bid, ask)
 print("Pair NestEx:", len(nestex))
 
-# NonKYC per pair
 alerts = []
 for pair, (ne_bid, ne_ask) in sorted(nestex.items()):
     try:
@@ -53,6 +51,8 @@ for pair, (ne_bid, ne_ask) in sorted(nestex.items()):
         if s >= THRESHOLD:
             alerts.append(f"{pair}: beli NestEx {ne_ask:g} jual NonKYC {nk_bid:g} (+{s:.1f}%)")
 
+print("\n".join(alerts) or "Tidak ada peluang di atas ambang.")
+
 state_file = "state.json"
 old = []
 if os.path.exists(state_file):
@@ -64,6 +64,9 @@ if alerts and keys != old:
     req = urllib.request.Request(
         f"https://api.telegram.org/bot{TOKEN}/sendMessage",
         data=data, headers={"Content-Type": "application/json"})
-    urllib.request.urlopen(req, timeout=30)
+    try:
+        urllib.request.urlopen(req, timeout=30)
+        print("Telegram terkirim.")
+    except urllib.error.HTTPError as e:
+        print("Telegram menolak:", e.read().decode())
 json.dump(keys, open(state_file, "w"))
-print("\n".join(alerts) or "Tidak ada peluang di atas ambang.")
