@@ -1,48 +1,34 @@
-import json, time, urllib.request
+import json, time, urllib.request, urllib.parse
 
 def get(url):
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"})
     with urllib.request.urlopen(req, timeout=30) as r:
         return json.loads(r.read())
 
-cex = {}
+# Jalur 1: GeckoTerminal megafilter, pool kecil saja
 try:
-    for t in get("https://api.mexc.com/api/v3/ticker/24hr"):
-        if t["symbol"].endswith("USDT"):
-            cex.setdefault(t["symbol"][:-4], {})["MEXC"] = float(t["lastPrice"])
-    print("MEXC ok")
-except Exception as e: print("MEXC error", e)
-try:
-    for t in get("https://api.kucoin.com/api/v1/market/allTickers")["data"]["ticker"]:
-        if t["symbol"].endswith("-USDT"):
-            cex.setdefault(t["symbol"][:-5], {})["KuCoin"] = float(t["last"])
-    print("KuCoin ok")
-except Exception as e: print("KuCoin error", e)
-try:
-    for t in get("https://api.lbkex.com/v2/ticker/24hr.do?symbol=all")["data"]:
-        s = t["symbol"].upper()
-        if s.endswith("_USDT"):
-            cex.setdefault(s[:-5], {})["LBank"] = float(t["ticker"]["latest"])
-    print("LBank ok")
-except Exception as e: print("LBank error", e)
-try:
-    for t in get("https://api.coinstore.com/api/v1/market/tickers")["data"]:
-        if t["symbol"].endswith("USDT"):
-            cex.setdefault(t["symbol"][:-4], {})["Coinstore"] = float(t["close"])
-    print("Coinstore ok")
-except Exception as e: print("Coinstore error", e)
+    u = "https://api.geckoterminal.com/api/v2/pools/megafilter?networks=bsc&dexes=pancakeswap_v2&reserve_usd_min=50&reserve_usd_max=1000&sort=volume_24h_usd_desc"
+    d = get(u)
+    pools = d.get("data", [])
+    print("Megafilter pools:", len(pools))
+    for p in pools[:5]:
+        a = p["attributes"]
+        print(" ", a["name"], "liq", round(float(a["reserve_in_usd"] or 0)))
+except Exception as e:
+    print("Megafilter error", e)
 
-print("Total simbol CEX:", len(cex))
+time.sleep(3)
 
-for dex in ["pancakeswap_v2", "pancakeswap_v3"]:
-    for page in [1, 5, 10]:
-        try:
-            d = get(f"https://api.geckoterminal.com/api/v2/networks/bsc/dexes/{dex}/pools?page={page}&include=base_token")
-            pools = d["data"]
-            liqs = [float(p["attributes"]["reserve_in_usd"] or 0) for p in pools]
-            print(dex, "page", page, "pools", len(pools), "liq min", round(min(liqs)), "max", round(max(liqs)))
-            if page == 1:
-                print("Contoh:", pools[0]["attributes"]["name"], pools[0]["attributes"]["base_token_price_usd"])
-        except Exception as e:
-            print(dex, page, "error", e)
-        time.sleep(3)
+# Jalur 2: DexScreener search per simbol
+for sym in ["XEC", "PEPE", "DOGE"]:
+    try:
+        d = get("https://api.dexscreener.com/latest/dex/search?q=" + urllib.parse.quote(sym))
+        pairs = [p for p in d.get("pairs") or [] if p["chainId"] == "bsc" and p["dexId"] == "pancakeswap"]
+        print(sym, "pairs BSC Pancake:", len(pairs))
+        for p in pairs[:3]:
+            print(" ", p["baseToken"]["symbol"], "/", p["quoteToken"]["symbol"],
+                  "liq", round((p.get("liquidity") or {}).get("usd") or 0),
+                  "price", p.get("priceUsd"))
+    except Exception as e:
+        print(sym, "error", e)
+    time.sleep(1)
