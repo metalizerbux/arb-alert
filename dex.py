@@ -1,4 +1,5 @@
 import json, time, urllib.request, urllib.parse
+from collections import defaultdict
 
 def get(url):
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"})
@@ -20,8 +21,8 @@ try:
     print("Coinstore ok")
 except Exception as e: print("Coinstore error", e)
 
-symbols = sorted(s for s, v in cex.items() if len(v) == 2)
-print("Simbol di kedua CEX:", len(symbols))
+symbols = sorted(cex)
+print("Total simbol:", len(symbols))
 
 found = []
 for i, sym in enumerate(symbols):
@@ -32,6 +33,9 @@ for i, sym in enumerate(symbols):
     except Exception as e:
         print(sym, "error", e); time.sleep(2); continue
     ref = min(cex[sym].values())
+    if ref <= 0:
+        continue
+    by_token = defaultdict(list)
     for p in d.get("pairs") or []:
         if p["chainId"] != "bsc" or p["dexId"] != "pancakeswap":
             continue
@@ -41,14 +45,22 @@ for i, sym in enumerate(symbols):
             continue
         liq = (p.get("liquidity") or {}).get("usd") or 0
         price = float(p.get("priceUsd") or 0)
-        if not (10 <= liq <= 1000) or price <= 0 or ref <= 0:
+        if price > 0 and liq > 0:
+            by_token[p["baseToken"]["address"]].append((liq, price, p["pairAddress"]))
+    for addr, pools in by_token.items():
+        main_liq, main_price, _ = max(pools)
+        # Token asli: pool terbesarnya likuid dan harganya dekat CEX
+        if main_liq < 2000 or abs(main_price / ref - 1) > 0.3:
             continue
-        diff = (price / ref - 1) * 100
-        if abs(diff) >= 10:
-            found.append((abs(diff), sym, diff, liq, price, ref, p["pairAddress"]))
+        for liq, price, pair in pools:
+            if 10 <= liq <= 1000:
+                diff = (price / ref - 1) * 100
+                if abs(diff) >= 10:
+                    found.append((abs(diff), sym, diff, liq, price, ref, main_liq, pair, addr))
     time.sleep(0.3)
 
 found.sort(reverse=True)
-print("=== KANDIDAT:", len(found), "===")
-for _, sym, diff, liq, price, ref, addr in found[:30]:
-    print(f"{sym} diff {diff:+.1f}% liq ${liq:.0f} dex {price:.8g} cex {ref:.8g} {addr}")
+print("=== KANDIDAT VALID:", len(found), "===")
+for _, sym, diff, liq, price, ref, main_liq, pair, addr in found[:30]:
+    print(f"{sym} diff {diff:+.1f}% liq ${liq:.0f} poolutama ${main_liq:.0f} dex {price:.8g} cex {ref:.8g}")
+    print(f"  pair {pair} token {addr}")
