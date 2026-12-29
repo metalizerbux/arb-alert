@@ -5,30 +5,50 @@ def get(url):
     with urllib.request.urlopen(req, timeout=30) as r:
         return json.loads(r.read())
 
-# Jalur 1: GeckoTerminal megafilter, pool kecil saja
+cex = {}
 try:
-    u = "https://api.geckoterminal.com/api/v2/pools/megafilter?networks=bsc&dexes=pancakeswap_v2&reserve_usd_min=50&reserve_usd_max=1000&sort=volume_24h_usd_desc"
-    d = get(u)
-    pools = d.get("data", [])
-    print("Megafilter pools:", len(pools))
-    for p in pools[:5]:
-        a = p["attributes"]
-        print(" ", a["name"], "liq", round(float(a["reserve_in_usd"] or 0)))
-except Exception as e:
-    print("Megafilter error", e)
+    for t in get("https://api.lbkex.com/v2/ticker/24hr.do?symbol=all")["data"]:
+        s = t["symbol"].upper()
+        if s.endswith("_USDT"):
+            cex.setdefault(s[:-5], {})["LBank"] = float(t["ticker"]["latest"])
+    print("LBank ok")
+except Exception as e: print("LBank error", e)
+try:
+    for t in get("https://api.coinstore.com/api/v1/market/tickers")["data"]:
+        if t["symbol"].endswith("USDT"):
+            cex.setdefault(t["symbol"][:-4], {})["Coinstore"] = float(t["close"])
+    print("Coinstore ok")
+except Exception as e: print("Coinstore error", e)
 
-time.sleep(3)
+symbols = sorted(s for s, v in cex.items() if len(v) == 2)
+print("Simbol di kedua CEX:", len(symbols))
 
-# Jalur 2: DexScreener search per simbol
-for sym in ["XEC", "PEPE", "DOGE"]:
+found = []
+for i, sym in enumerate(symbols):
+    if i % 50 == 0:
+        print("Progres", i, "/", len(symbols), "kandidat", len(found))
     try:
         d = get("https://api.dexscreener.com/latest/dex/search?q=" + urllib.parse.quote(sym))
-        pairs = [p for p in d.get("pairs") or [] if p["chainId"] == "bsc" and p["dexId"] == "pancakeswap"]
-        print(sym, "pairs BSC Pancake:", len(pairs))
-        for p in pairs[:3]:
-            print(" ", p["baseToken"]["symbol"], "/", p["quoteToken"]["symbol"],
-                  "liq", round((p.get("liquidity") or {}).get("usd") or 0),
-                  "price", p.get("priceUsd"))
     except Exception as e:
-        print(sym, "error", e)
-    time.sleep(1)
+        print(sym, "error", e); time.sleep(2); continue
+    ref = min(cex[sym].values())
+    for p in d.get("pairs") or []:
+        if p["chainId"] != "bsc" or p["dexId"] != "pancakeswap":
+            continue
+        if p["baseToken"]["symbol"].upper() != sym:
+            continue
+        if p["quoteToken"]["symbol"].upper() not in ("USDT", "WBNB", "BUSD"):
+            continue
+        liq = (p.get("liquidity") or {}).get("usd") or 0
+        price = float(p.get("priceUsd") or 0)
+        if not (10 <= liq <= 1000) or price <= 0 or ref <= 0:
+            continue
+        diff = (price / ref - 1) * 100
+        if abs(diff) >= 10:
+            found.append((abs(diff), sym, diff, liq, price, ref, p["pairAddress"]))
+    time.sleep(0.3)
+
+found.sort(reverse=True)
+print("=== KANDIDAT:", len(found), "===")
+for _, sym, diff, liq, price, ref, addr in found[:30]:
+    print(f"{sym} diff {diff:+.1f}% liq ${liq:.0f} dex {price:.8g} cex {ref:.8g} {addr}")
