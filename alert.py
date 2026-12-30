@@ -115,6 +115,7 @@ for pair, (ne_bid, ne_ask) in sorted(nestex.items()):
     nb = nestex_book(pair)
     kb = nonkyc_book(pair)
     books = {"NestEx": nb, "NonKYC": kb}
+    print("DEBUG", pair, "NestEx", len(levels(nb, "bids")), len(levels(nb, "asks")), "NonKYC", len(levels(kb, "bids")), len(levels(kb, "asks")))
     for buy_ex, sell_ex, bp, sp in cand:
         s = (sp / bp - 1) * 100
         size = executable(levels(books[buy_ex], "asks"),
