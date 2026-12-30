@@ -32,7 +32,7 @@ def levels(book, side):
 
 def nestex_book(pair):
     try:
-        return get(f"https://api.nestex.one/cg/orderbook/{pair}?depth=20")
+        return get(f"https://api.nestex.one/cg/orderbook/{pair}?depth=100")
     except Exception:
         return {}
 
