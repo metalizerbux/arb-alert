@@ -2,8 +2,8 @@ import os, json, time, urllib.request, urllib.error
 
 TOKEN = os.environ["TELEGRAM_TOKEN"]
 CHAT = os.environ["TELEGRAM_CHAT_ID"]
-THRESHOLD = 12.0
-MIN_USDT = 1.0
+THRESHOLD = 5.0
+MIN_USDT = 10.0
 
 def get(url):
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
