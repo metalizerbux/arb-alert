@@ -20,6 +20,8 @@ def levels(book, side):
     if not isinstance(book, dict):
         return []
     raw = book.get(side) or book.get(side.capitalize()) or []
+    if isinstance(raw, dict):
+        raw = sorted(raw.items(), key=lambda x: f(x[0]), reverse=(side == "bids"))
     out = []
     for e in raw:
         if isinstance(e, (list, tuple)) and len(e) >= 2:
