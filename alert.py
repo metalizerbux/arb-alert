@@ -104,7 +104,29 @@ def generic(url):
         ask = r.get("ask") or r.get("askPrice") or r.get("bestAsk") or r.get("bestAskNumber") or r.get("lowest_ask") or r.get("sell")
         add(d, sym, bid, ask)
     return d
+    
+def generic(url):
+    d = {}
+    for row in rows(get(url)):
+        sym = None
+        if isinstance(row, (list, tuple)) and len(row) == 2:
+            sym, row = row
+        if not isinstance(row, dict):
+            continue
+        r = row.get("ticker") if isinstance(row.get("ticker"), dict) else row
+        sym = sym or row.get("symbol") or row.get("pair") or row.get("ticker_id") or row.get("currency_pair") or row.get("s") or row.get("market") or row.get("id") or ""
+        if not sym and row.get("base_currency"):
+            sym = row["base_currency"] + "_" + row.get("target_currency", "USDT")
+        if not sym:
+            continue
+        bid = r.get("bid") or r.get("bidPrice") or r.get("bp") or r.get("bestBid") or r.get("bestBidNumber") or r.get("highest_bid") or r.get("buy")
+        ask = r.get("ask") or r.get("askPrice") or r.get("ap") or r.get("bestAsk") or r.get("bestAskNumber") or r.get("lowest_ask") or r.get("sell")
+        add(d, sym, bid, ask)
+    return d
 
+FETCHERS["LBank"] = lambda: generic("https://api.lbkex.com/v2/supplement/ticker/bookTicker.do")
+FETCHERS["WhiteBIT"] = lambda: generic("https://whitebit.com/api/v2/public/ticker")
+FETCHERS["Coinstore"] = lambda: generic("https://api.coinstore.com/api/v1/market/tickers")
 def levels(book, side):
     if not isinstance(book, dict):
         return []
