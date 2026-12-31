@@ -240,6 +240,16 @@ for pair in sorted(pairs):
         continue
     if hi <= lo * 1.08:
         continue
+    if len(quotes) >= 3:
+        mids = sorted((q[1] + q[2]) / 2 for q in quotes)
+        med = mids[len(mids) // 2]
+        quotes = [q for q in quotes if 0.85 * med < (q[1] + q[2]) / 2 < 1.15 * med]
+        if len(quotes) < 2:
+            continue
+    lo = min(q[2] for q in quotes)
+    hi = max(q[1] for q in quotes)
+    if hi > lo * 1.35:
+        continue
     sell_ex, sp, _ = max(quotes, key=lambda x: x[1])
     buy_ex, _, bp = min(quotes, key=lambda x: x[2])
     if buy_ex == sell_ex:
