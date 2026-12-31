@@ -1,7 +1,7 @@
 name: Arb Alert
 on:
   schedule:
-    - cron: "3,8,13,18,23,28,33,38,43,48,53,58 * * * *"
+    - cron: "3,18,33,48 * * * *"
   workflow_dispatch:
 jobs:
   check:
@@ -17,4 +17,4 @@ jobs:
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python3 alert.py
+                run: for i in $(seq 1 14); do python3 alert.py; sleep 50; done
