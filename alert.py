@@ -220,6 +220,14 @@ for pair in sorted(pairs):
     quotes = [(name, d[pair][0], d[pair][1]) for name, d in books.items() if pair in d]
     if len(quotes) < 2:
         continue
+    if pair.split("_")[0].endswith(("3L", "3S", "5L", "5S")):
+        continue
+    if len(quotes) >= 4:
+        mids = sorted((q[1] + q[2]) / 2 for q in quotes)
+        med = mids[len(mids) // 2]
+        quotes = [q for q in quotes if 0.7 * med < (q[1] + q[2]) / 2 < 1.3 * med]
+        if len(quotes) < 2:
+            continue
     sell_ex, sp, _ = max(quotes, key=lambda x: x[1])
     buy_ex, _, bp = min(quotes, key=lambda x: x[2])
     if buy_ex == sell_ex:
