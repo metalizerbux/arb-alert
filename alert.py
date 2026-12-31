@@ -191,4 +191,5 @@ keys = sorted(a.split(":")[0] + a.split("beli ")[1].split(" jual")[0] for a in a
 if alerts and keys != old:
     text = "Peluang arbitrase:\n" + "\n".join(alerts[:20])
     data = json.dumps({"chat_id": CHAT, "text": text}).encode()
-    req = urllib.request.Request(f"https://api.telegram.org/bot
+    url = "https://api.telegram.org/bot" + TOKEN + "/sendMessage"
+req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
