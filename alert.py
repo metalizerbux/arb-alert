@@ -16,6 +16,77 @@ def f(v):
     except Exception:
         return 0.0
 
+def norm(sym):
+    s = str(sym or "").upper().replace("-", "_").replace("/", "_")
+    if "_" not in s and s.endswith("USDT"):
+        s = s[:-4] + "_USDT"
+    return s
+
+def add(d, sym, bid, ask, scale=1.0):
+    pair = norm(sym)
+    bid, ask = f(bid) * scale, f(ask) * scale
+    if pair.endswith("_USDT") and bid > 0 and ask > 0 and bid < ask * 3:
+        d[pair] = (bid, ask)
+
+def rows(data):
+    if isinstance(data, dict):
+        for k in ("data", "result", "tickers", "ticker", "markets"):
+            if isinstance(data.get(k), (list, dict)):
+                return rows(data[k])
+        return list(data.items())
+    if isinstance(data, list):
+        return data
+    return []
+
+def generic(url):
+    d = {}
+    for row in rows(get(url)):
+        if isinstance(row, (list, tuple)) and len(row) == 2:
+            sym, r = row
+        elif isinstance(row, dict):
+            r = row.get("ticker") if isinstance(row.get("ticker"), dict) else row
+            sym = (row.get("symbol") or row.get("pair") or row.get("ticker_id")
+                   or row.get("currency_pair") or row.get("s") or row.get("market")
+                   or row.get("id") or "")
+            if not sym and row.get("base_currency"):
+                sym = row["base_currency"] + "_" + row.get("target_currency", "USDT")
+        else:
+            continue
+        if not isinstance(r, dict):
+            continue
+        bid = r.get("bid") or r.get("bestBid") or r.get("bestBidNumber") or r.get("highest_bid") or r.get("bidPrice") or r.get("buy") or r.get("bp")
+        ask = r.get("ask") or r.get("bestAsk") or r.get("bestAskNumber") or r.get("lowest_ask") or r.get("askPrice") or r.get("sell") or r.get("ap")
+        add(d, sym, bid, ask)
+    return d
+
+def indodax():
+    raw = get("https://indodax.com/api/ticker_all").get("tickers", {})
+    usdt = f(raw.get("usdt_idr", {}).get("sell")) or 16000
+    d = {}
+    for sym, r in raw.items():
+        base = sym.replace("_idr", "")
+        if base != "usdt":
+            add(d, base + "_USDT", f(r.get("buy")) / usdt, f(r.get("sell")) / usdt)
+    return d
+
+FETCHERS = {
+    "NestEx": lambda: generic("https://api.nestex.one/cg/tickers"),
+    "NonKYC": lambda: generic("https://api.nonkyc.io/api/v2/market/getlist"),
+    "SafeTrade": lambda: generic("https://safe.trade/api/v2/trade/public/tickers"),
+    "FreiExchange": lambda: generic("https://freiexchange.com/public/ticker/all"),
+    "Ourbit": lambda: generic("https://api.ourbit.com/api/v1/ticker/bookTicker"),
+    "Klingex": lambda: generic("https://api.klingex.io/api/v1/markets/tickers"),
+    "LBank": lambda: generic("https://api.lbkex.com/v2/ticker/24hr.do?symbol=all"),
+    "MEXC": lambda: generic("https://api.mexc.com/api/v3/ticker/bookTicker"),
+    "XT": lambda: generic("https://sapi.xt.com/v4/public/ticker"),
+    "Gate.io": lambda: generic("https://api.gateio.ws/api/v4/spot/tickers"),
+    "Coinstore": lambda: generic("https://api.coinstore.com/api/v1/ticker"),
+    "Bitrue": lambda: generic("https://openapi.bitrue.com/api/v1/ticker/bookTicker"),
+    "Indodax": indodax,
+    "KuCoin": lambda: generic("https://api.kucoin.com/api/v1/market/allTickers"),
+    "WhiteBIT": lambda: generic("https://whitebit.com/api/v4/public/ticker"),
+}
+
 def levels(book, side):
     if not isinstance(book, dict):
         return []
@@ -39,12 +110,9 @@ def nestex_book(pair):
         return {}
 
 def nonkyc_book(pair):
-    urls = [
-        f"https://api.nonkyc.io/orderbook?ticker_id={pair}&depth=20",
-        f"https://api.nonkyc.io/api/v2/market/orderbook/{pair}",
-        f"https://api.nonkyc.io/api/v2/orderbook?ticker_id={pair}",
-    ]
-    for u in urls:
+    for u in [f"https://api.nonkyc.io/orderbook?ticker_id={pair}&depth=20",
+              f"https://api.nonkyc.io/api/v2/market/orderbook/{pair}",
+              f"https://api.nonkyc.io/api/v2/orderbook?ticker_id={pair}"]:
         try:
             d = get(u)
             if levels(d, "bids") or levels(d, "asks"):
@@ -54,11 +122,9 @@ def nonkyc_book(pair):
     return {}
 
 def executable(buy_levels, sell_levels):
-    # total USDT yang bisa dieksekusi selagi spread masih di atas ambang
-    total = 0.0
+    total, i, j = 0.0, 0, 0
     buys = sorted(buy_levels)
     sells = sorted(sell_levels, reverse=True)
-    i = j = 0
     bq = buys[0][1] if buys else 0
     sq = sells[0][1] if sells else 0
     while i < len(buys) and j < len(sells):
@@ -78,72 +144,51 @@ def executable(buy_levels, sell_levels):
                 sq = sells[j][1]
     return total
 
-raw = get("https://api.nestex.one/cg/tickers")
-rows = raw.values() if isinstance(raw, dict) else raw
-nestex = {}
-for row in rows:
-    if not isinstance(row, dict):
-        continue
-    pair = row.get("ticker_id") or ""
-    if not pair and row.get("base_currency"):
-        pair = row["base_currency"] + "_" + row.get("target_currency", "")
-    if pair.endswith("_USDT"):
-        bid = f(row.get("bid") or row.get("highest_bid"))
-        ask = f(row.get("ask") or row.get("lowest_ask"))
-        if bid > 0 and ask > 0:
-            nestex[pair] = (bid, ask)
-print("Pair NestEx:", len(nestex))
+books = {}
+for name, fn in FETCHERS.items():
+    try:
+        books[name] = fn()
+    except Exception as e:
+        books[name] = {}
+        print(name, "gagal:", e)
+    print(name, len(books[name]), "pair")
+    time.sleep(0.3)
+
+pairs = set()
+for d in books.values():
+    pairs.update(d)
 
 alerts = []
-for pair, (ne_bid, ne_ask) in sorted(nestex.items()):
-    try:
-        d = get(f"https://api.nonkyc.io/api/v2/market/getbysymbol/{pair}")
-    except Exception:
+for pair in sorted(pairs):
+    quotes = [(name, d[pair][0], d[pair][1]) for name, d in books.items() if pair in d]
+    if len(quotes) < 2:
         continue
-    if isinstance(d, list):
-        d = d[0] if d else {}
-    nk_bid = f(d.get("bestBidNumber") or d.get("bestBid"))
-    nk_ask = f(d.get("bestAskNumber") or d.get("bestAsk"))
-    time.sleep(0.2)
-
-    cand = []
-    if nk_ask > 0 and (ne_bid / nk_ask - 1) * 100 >= THRESHOLD:
-        cand.append(("NonKYC", "NestEx", nk_ask, ne_bid))
-    if nk_bid > 0 and (nk_bid / ne_ask - 1) * 100 >= THRESHOLD:
-        cand.append(("NestEx", "NonKYC", ne_ask, nk_bid))
-    if not cand:
+    sell_ex, sp, _ = max(quotes, key=lambda x: x[1])
+    buy_ex, _, bp = min(quotes, key=lambda x: x[2])
+    if buy_ex == sell_ex:
         continue
+    spread = (sp / bp - 1) * 100
+    if spread < THRESHOLD or spread > 200:
+        continue
+    size = None
+    if {buy_ex, sell_ex} == {"NestEx", "NonKYC"}:
+        nb, kb = nestex_book(pair), nonkyc_book(pair)
+        bb = {"NestEx": nb, "NonKYC": kb}
+        size = executable(levels(bb[buy_ex], "asks"), levels(bb[sell_ex], "bids"))
+        if size < MIN_USDT:
+            continue
+        alerts.append(f"{pair}: beli {buy_ex} {bp:g} jual {sell_ex} {sp:g} +{spread:.1f}% size ~{size:.0f} USDT")
+    else:
+        alerts.append(f"{pair}: beli {buy_ex} {bp:g} jual {sell_ex} {sp:g} +{spread:.1f}% cek depth")
 
-    nb = nestex_book(pair)
-    kb = nonkyc_book(pair)
-    books = {"NestEx": nb, "NonKYC": kb}
-    print("DEBUG", pair, "NestEx", len(levels(nb, "bids")), len(levels(nb, "asks")), "NonKYC", len(levels(kb, "bids")), len(levels(kb, "asks")))
-    for buy_ex, sell_ex, bp, sp in cand:
-        s = (sp / bp - 1) * 100
-        size = executable(levels(books[buy_ex], "asks"),
-                          levels(books[sell_ex], "bids"))
-        print(pair, buy_ex, "->", sell_ex, f"+{s:.1f}%", "size", round(size, 2))
-        if size >= MIN_USDT:
-            alerts.append(
-                f"{pair}: beli {buy_ex} {bp:g} jual {sell_ex} {sp:g} "
-                f"(+{s:.1f}%, size ~{size:.0f} USDT)")
-
-print("\n".join(alerts) or "Tidak ada peluang lolos filter size.")
+print("\n".join(alerts) or "Tidak ada peluang lolos filter.")
 
 state_file = "state.json"
 old = []
 if os.path.exists(state_file):
     old = json.load(open(state_file))
-keys = sorted(a.split(" (+")[0] for a in alerts)
+keys = sorted(a.split(":")[0] + a.split("beli ")[1].split(" jual")[0] for a in alerts)
 if alerts and keys != old:
     text = "Peluang arbitrase:\n" + "\n".join(alerts[:20])
     data = json.dumps({"chat_id": CHAT, "text": text}).encode()
-    req = urllib.request.Request(
-        f"https://api.telegram.org/bot{TOKEN}/sendMessage",
-        data=data, headers={"Content-Type": "application/json"})
-    try:
-        urllib.request.urlopen(req, timeout=30)
-        print("Telegram terkirim.")
-    except urllib.error.HTTPError as e:
-        print("Telegram menolak:", e.read().decode())
-json.dump(keys, open(state_file, "w"))
+    req = urllib.request.Request(f"https://api.telegram.org/bot
