@@ -127,6 +127,23 @@ def generic(url):
 FETCHERS["LBank"] = lambda: generic("https://api.lbkex.com/v2/supplement/ticker/bookTicker.do")
 FETCHERS["WhiteBIT"] = lambda: generic("https://whitebit.com/api/v2/public/ticker")
 FETCHERS["Coinstore"] = lambda: generic("https://api.coinstore.com/api/v1/market/tickers")
+def lastprice(url):
+    d = {}
+    for row in rows(get(url)):
+        sym = None
+        if isinstance(row, (list, tuple)) and len(row) == 2:
+            sym, row = row
+        if not isinstance(row, dict):
+            continue
+        r = row.get("ticker") if isinstance(row.get("ticker"), dict) else row
+        sym = sym or row.get("symbol") or row.get("ticker_id") or ""
+        p = f(r.get("last_price") or r.get("latest") or r.get("last"))
+        if sym and p > 0:
+            add(d, sym, p * 0.999, p * 1.001)
+    return d
+
+FETCHERS["LBank"] = lambda: lastprice("https://api.lbkex.com/v2/ticker/24hr.do?symbol=all")
+FETCHERS["WhiteBIT"] = lambda: lastprice("https://whitebit.com/api/v4/public/ticker")
 def levels(book, side):
     if not isinstance(book, dict):
         return []
