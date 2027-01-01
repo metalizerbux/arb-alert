@@ -177,7 +177,47 @@ def nonkyc_book(pair):
         except Exception:
             pass
     return {}
+def _book(url):
+    try:
+        d = get(url)
+    except Exception:
+        return None
+    if not isinstance(d, dict):
+        return None
+    for k in ("data", "result"):
+        v = d.get(k)
+        if isinstance(v, dict) and ("asks" in v or "bids" in v):
+            d = v
+            break
+    out = {}
+    for side in ("asks", "bids"):
+        rows = []
+        for r in d.get(side) or []:
+            try:
+                if isinstance(r, dict):
+                    p = r.get("price") or r.get("p")
+                    q = r.get("quantity") or r.get("amount") or r.get("q") or r.get("qty")
+                else:
+                    p, q = r[0], r[1]
+                rows.append([float(p), float(q)])
+            except Exception:
+                pass
+        out[side] = rows
+    return out if out["asks"] and out["bids"] else None
 
+BOOKERS = {
+    "NestEx": nestex_book,
+    "NonKYC": nonkyc_book,
+    "SafeTrade": lambda pair: _book(f"https://safe.trade/api/v2/trade/public/markets/{pair.lower()}/depth"),
+    "LBank": lambda pair: _book(f"https://api.lbkex.com/v2/depth.do?symbol={pair.lower()}&size=20&type=step0"),
+    "MEXC": lambda pair: _book(f"https://api.mexc.com/api/v3/depth?symbol={pair.replace('_','')}&limit=20"),
+    "XT": lambda pair: _book(f"https://sapi.xt.com/v4/public/depth?symbol={pair.lower()}&limit=20"),
+    "Gate.io": lambda pair: _book(f"https://api.gateio.ws/api/v4/spot/order_book?currency_pair={pair}&limit=20"),
+    "Coinstore": lambda pair: _book(f"https://api.coinstore.com/api/v1/market/depth?symbol={pair.replace('_','')}&type=step0"),
+    "Bitrue": lambda pair: _book(f"https://openapi.bitrue.com/api/v1/depth?symbol={pair.replace('_','')}&limit=20"),
+    "KuCoin": lambda pair: _book(f"https://api.kucoin.com/api/v1/market/orderbook/level2_20?symbol={pair.replace('_','-')}"),
+    "WhiteBIT": lambda pair: _book(f"https://whitebit.com/api/v4/public/orderbook/{pair}?limit=20"),
+}
 def executable(buy_levels, sell_levels):
     total, i, j = 0.0, 0, 0
     buys = sorted(buy_levels)
@@ -257,17 +297,17 @@ for pair in sorted(pairs):
     spread = (sp / bp - 1) * 100
     if spread < THRESHOLD or spread > 200:
         continue
-    size = None
-    if {buy_ex, sell_ex} == {"NestEx", "NonKYC"}:
-        nb, kb = nestex_book(pair), nonkyc_book(pair)
-        bb = {"NestEx": nb, "NonKYC": kb}
-        size = executable(levels(bb[buy_ex], "asks"), levels(bb[sell_ex], "bids"))
+        buy_book = BOOKERS.get(buy_ex)
+        sell_book = BOOKERS.get(sell_ex)
+        if not buy_book or not sell_book:
+            continue
+        bb, sb = buy_book(pair), sell_book(pair)
+        if not bb or not sb:
+            continue
+        size = executable(levels(bb, "asks"), levels(sb, "bids"))
         if size < MIN_USDT:
             continue
-        alerts.append(f"{pair}: beli {buy_ex} {bp:g} jual {sell_ex} {sp:g} +{spread:.1f}% size ~{size:.0f} USDT")
-    else:
-        alerts.append(f"{pair}: beli {buy_ex} {bp:g} jual {sell_ex} {sp:g} +{spread:.1f}% cek depth")
-
+        alerts.append(f"{pair}: beli {buy_ex} {bp:g} -> jual {sell_ex} {sp:g} | spread {spread:.2f}% | size ~{size:.0f} USDT")
 print("\n".join(alerts) or "Tidak ada peluang lolos filter.")
 
 state_file = "state.json"
