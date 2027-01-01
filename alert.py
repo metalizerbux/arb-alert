@@ -279,4 +279,5 @@ if alerts and keys != old:
     text = "Peluang arbitrase:\n" + "\n".join(alerts[:20])
     data = json.dumps({"chat_id": CHAT, "text": text}).encode()
     url = "https://api.telegram.org/bot" + TOKEN + "/sendMessage"
-req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
+    req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
+    urllib.request.urlopen(req)
