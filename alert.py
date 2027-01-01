@@ -4,6 +4,7 @@ TOKEN = os.environ["TELEGRAM_TOKEN"]
 CHAT = os.environ["TELEGRAM_CHAT_ID"]
 THRESHOLD = 5.0
 MIN_USDT = 10.0
+EXCLUDE = {s.strip().upper() for s in os.environ.get("EXCLUDE_TOKENS", "").split(",") if s.strip()}
 
 def get(url):
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
@@ -318,7 +319,7 @@ except Exception:
 
 def kunci(a):
     return a.split(":")[0] + a.split("beli ")[1].split(" ")[0] + a.split(" jual ")[1].split(" ")[0]
-
+alerts = [a for a in alerts if a.split("_")[0].upper() not in EXCLUDE]
 pairs = [(kunci(a), a) for a in alerts]
 baru = [a for k, a in pairs if k not in old]
 
