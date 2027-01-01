@@ -1,7 +1,7 @@
 name: Arb Alert
 on:
-  schedule:
-    - cron: "3,18,33,48 * * * *"
+  #schedule:
+    #- cron: "3,18,33,48 * * * *"
   workflow_dispatch:
 jobs:
   check:
