@@ -1,4 +1,7 @@
 name: Arb Alert
+concurrency:
+  group: arb-alert
+  cancel-in-progress: true
 on:
   #schedule:
     #- cron: "3,18,33,48 * * * *"
