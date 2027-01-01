@@ -283,7 +283,19 @@ pairs = [(kunci(a), a) for a in alerts]
 baru = [a for k, a in pairs if k not in old]
 
 if baru:
-    text = "Peluang arbitrase:\n" + "\n".join(baru)
+    def rapi(a):
+        try:
+            pair, rest = a.split(": beli ", 1)
+            buy, rest = rest.split(" jual ", 1)
+            sell, rest = rest.split(" +", 1)
+            pct, info = rest.split("% ", 1)
+            buy_ex, bp = buy.rsplit(" ", 1)
+            sell_ex, sp = sell.rsplit(" ", 1)
+            return float(pct), f"- {pair} +{pct}%\n  {buy_ex} {bp} -> {sell_ex} {sp} {info}"
+        except Exception:
+            return 0, "- " + a
+    urut = sorted((rapi(a) for a in baru), reverse=True)
+    text = f"ARB BARU ({len(baru)} pair)\n" + "\n".join(t for _, t in urut)
     data = json.dumps({"chat_id": CHAT, "text": text}).encode()
     url = "https://api.telegram.org/bot" + TOKEN + "/sendMessage"
     req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
