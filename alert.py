@@ -271,14 +271,22 @@ for pair in sorted(pairs):
 print("\n".join(alerts) or "Tidak ada peluang lolos filter.")
 
 state_file = "state.json"
-old = []
-if os.path.exists(state_file):
-    old = json.load(open(state_file))
-keys = sorted(a.split(":")[0] + a.split("beli ")[1].split(" jual")[0] for a in alerts)
-if alerts and keys != old:
-    text = "Peluang arbitrase:\n" + "\n".join(alerts[:20])
+try:
+    old = set(json.load(open(state_file)))
+except Exception:
+    old = set()
+
+def kunci(a):
+    return a.split(":")[0] + a.split("beli ")[1].split(" ")[0] + a.split(" jual ")[1].split(" ")[0]
+
+pairs = [(kunci(a), a) for a in alerts]
+baru = [a for k, a in pairs if k not in old]
+
+if baru:
+    text = "Peluang arbitrase:\n" + "\n".join(baru)
     data = json.dumps({"chat_id": CHAT, "text": text}).encode()
     url = "https://api.telegram.org/bot" + TOKEN + "/sendMessage"
     req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
     urllib.request.urlopen(req)
-    json.dump(keys, open(state_file, "w"))
+
+json.dump(sorted(k for k, a in pairs), open(state_file, "w"))
