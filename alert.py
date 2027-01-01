@@ -77,13 +77,13 @@ FETCHERS = {
     "Ourbit": lambda: generic("https://api.ourbit.com/api/v1/ticker/bookTicker"),
     "Klingex": lambda: generic("https://api.klingex.io/api/v1/markets/tickers"),
     "LBank": lambda: generic("https://api.lbkex.com/v2/ticker/24hr.do?symbol=all"),
-    "MEXC": lambda: generic("https://api.mexc.com/api/v3/ticker/bookTicker"),
+    #"MEXC": lambda: generic("https://api.mexc.com/api/v3/ticker/bookTicker"),
     "XT": lambda: generic("https://sapi.xt.com/v4/public/ticker"),
     "Gate.io": lambda: generic("https://api.gateio.ws/api/v4/spot/tickers"),
     "Coinstore": lambda: generic("https://api.coinstore.com/api/v1/ticker"),
     "Bitrue": lambda: generic("https://openapi.bitrue.com/api/v1/ticker/bookTicker"),
     "Indodax": indodax,
-    "KuCoin": lambda: generic("https://api.kucoin.com/api/v1/market/allTickers"),
+    #"KuCoin": lambda: generic("https://api.kucoin.com/api/v1/market/allTickers"),
     "WhiteBIT": lambda: generic("https://whitebit.com/api/v4/public/ticker"),
 }
 def generic(url):
