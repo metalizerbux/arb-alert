@@ -20,5 +20,6 @@ jobs:
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          EXCLUDE_TOKENS: ${{ vars.EXCLUDE_TOKENS }}
         run: |
           for i in $(seq 1 11); do python3 alert.py; sleep 50; done
