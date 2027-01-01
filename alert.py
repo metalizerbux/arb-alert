@@ -297,17 +297,17 @@ for pair in sorted(pairs):
     spread = (sp / bp - 1) * 100
     if spread < THRESHOLD or spread > 200:
         continue
-        buy_book = BOOKERS.get(buy_ex)
-        sell_book = BOOKERS.get(sell_ex)
-        if not buy_book or not sell_book:
+    buy_book = BOOKERS.get(buy_ex)
+    sell_book = BOOKERS.get(sell_ex)
+    if not buy_book or not sell_book:
             continue
-        bb, sb = buy_book(pair), sell_book(pair)
-        if not bb or not sb:
+    bb, sb = buy_book(pair), sell_book(pair)
+    if not bb or not sb:
             continue
-        size = executable(levels(bb, "asks"), levels(sb, "bids"))
-        if size < MIN_USDT:
+    size = executable(levels(bb, "asks"), levels(sb, "bids"))
+    if size < MIN_USDT:
             continue
-        alerts.append(f"{pair}: beli {buy_ex} {bp:g} -> jual {sell_ex} {sp:g} | spread {spread:.2f}% | size ~{size:.0f} USDT")
+    alerts.append(f"{pair}: beli {buy_ex} {bp:g} -> jual {sell_ex} {sp:g} | spread {spread:.2f}% | size ~{size:.0f} USDT")
 print("\n".join(alerts) or "Tidak ada peluang lolos filter.")
 
 state_file = "state.json"
