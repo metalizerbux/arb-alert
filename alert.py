@@ -281,3 +281,4 @@ if alerts and keys != old:
     url = "https://api.telegram.org/bot" + TOKEN + "/sendMessage"
     req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
     urllib.request.urlopen(req)
+    json.dump(keys, open(state_file, "w"))
